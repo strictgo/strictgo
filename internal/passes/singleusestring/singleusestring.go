@@ -4,10 +4,12 @@ package singleusestring
 import (
 	"go/ast"
 	"go/constant"
+	"go/parser"
 	"go/token"
 	"go/types"
 	"strconv"
 	"strings"
+	"sync"
 
 	"golang.org/x/tools/go/analysis"
 )
@@ -19,6 +21,7 @@ var Analyzer = &analysis.Analyzer{
 }
 
 func run(pass *analysis.Pass) (any, error) {
+	alternateNames := sync.OnceValue(func() map[string]bool { return ignoredGoNames(pass) })
 	references := make(map[types.Object][]*ast.Ident)
 	for name, object := range pass.TypesInfo.Uses {
 		references[object] = append(references[object], name)
@@ -41,10 +44,22 @@ func run(pass *analysis.Pass) (any, error) {
 			if strings.ContainsAny(value, "\r\n") || pass.Fset.File(spec.Pos()).Line(spec.Values[0].Pos()) != pass.Fset.File(spec.Pos()).Line(spec.Values[0].End()) {
 				return true
 			}
+			message := "string constant " + strconv.Quote(object.Name()) + " is used only once"
 			diagnostic := analysis.Diagnostic{
 				Pos: spec.Names[0].Pos(), End: spec.Names[0].End(),
-				Message: "string constant " + strconv.Quote(object.Name()) + " is used only once; inline its value",
 			}
+			if object.Parent() == pass.Pkg.Scope() {
+				// An ignored file may supply another use. Its bindings are
+				// unknown, so treat any same-name identifier as a potential use.
+				names := alternateNames()
+				if names == nil || names[object.Name()] {
+					return true
+				}
+				diagnostic.Message = message + " in this build configuration"
+				pass.Report(diagnostic)
+				return true
+			}
+			diagnostic.Message = message + "; inline its value"
 			// Literal-only fixes cannot delete another candidate's reference edit.
 			// Nonliteral initializers can still be reported without overlapping fixes.
 			literal, ok := ast.Unparen(spec.Values[0]).(*ast.BasicLit)
@@ -63,6 +78,35 @@ func run(pass *analysis.Pass) (any, error) {
 		})
 	}
 	return nil, nil
+}
+
+// A nil result means ignored source could not be checked reliably.
+func ignoredGoNames(pass *analysis.Pass) map[string]bool {
+	names := make(map[string]bool)
+	files := token.NewFileSet()
+	for _, path := range pass.IgnoredFiles {
+		if !strings.HasSuffix(path, ".go") {
+			continue
+		}
+		source, err := pass.ReadFile(path)
+		if err != nil {
+			return nil
+		}
+		file, err := parser.ParseFile(files, path, source, parser.SkipObjectResolution)
+		if err != nil {
+			return nil
+		}
+		if file.Name.Name != pass.Pkg.Name() {
+			continue
+		}
+		ast.Inspect(file, func(node ast.Node) bool {
+			if name, ok := node.(*ast.Ident); ok {
+				names[name.Name] = true
+			}
+			return true
+		})
+	}
+	return names
 }
 
 func commented(files *token.FileSet, file *ast.File, declaration *ast.GenDecl, spec *ast.ValueSpec) bool {

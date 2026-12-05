@@ -1,11 +1,10 @@
 package a
 
-// want +2 `string constant "userPath" is used only once`
-
+// Also referenced by tagged.go under an alternate build tag.
 const userPath = "/users"
 
 // Names do not provide arbitrary exemptions.
-// want +2 `string constant "defaultRegion" is used only once`
+// want +2 `string constant "defaultRegion" is used only once in this build configuration`
 
 const defaultRegion = "us-west-2"
 

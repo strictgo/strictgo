@@ -14,8 +14,8 @@ func TestSuggestedFixes(t *testing.T) {
 	results := analysistest.RunWithSuggestedFixes(t, analysistest.TestData(), &analyzer, "a")
 	for _, result := range results {
 		for _, diagnostic := range result.Action.Diagnostics {
-			if strings.Contains(diagnostic.Message, `"generatedUse"`) && len(diagnostic.SuggestedFixes) != 0 {
-				t.Error("a fix must not edit generated consumers")
+			if strings.HasSuffix(diagnostic.Message, "in this build configuration") && len(diagnostic.SuggestedFixes) != 0 {
+				t.Errorf("unexpected package-level fix for %s", diagnostic.Message)
 			}
 		}
 	}
