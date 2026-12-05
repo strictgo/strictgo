@@ -1,6 +1,9 @@
 package a
 
-import "errors"
+import (
+	"errors"
+	"unsafe"
+)
 
 type T struct{}
 
@@ -30,6 +33,37 @@ func zero() (t *T, err error) { return }
 func guarded(t *T, err error) (*T, error) {
 	if err != nil {
 		return nil, err
+	}
+	return t, err
+}
+
+func joinedErrorGuard(t *T, err error, allow bool) (*T, error) {
+	if err == nil || allow {
+		return t, err // want "both returned values may be non-nil"
+	}
+	return nil, err
+}
+
+func joinedErrorGuardInverted(t *T, err error, allow bool) (*T, error) {
+	if err != nil && !allow {
+		return nil, err
+	}
+	return t, err // want "both returned values may be non-nil"
+}
+
+func joinedPointerGuard(t *T, err error, allow bool) (*T, error) {
+	if t == nil || allow {
+		return t, err // want "both returned values may be non-nil"
+	}
+	return t, nil
+}
+
+func guardedLoop(t *T, err error, n int) (*T, error) {
+	if err != nil {
+		return nil, err
+	}
+	for n > 0 {
+		n--
 	}
 	return t, err
 }
@@ -76,6 +110,13 @@ func typedNil() (*T, error) {
 
 func converted(err error) (*T, error) { return (*T)(nil), err }
 
+func convertedGuardedPointer(pointer unsafe.Pointer, err error) (*T, error) {
+	if pointer == nil {
+		return (*T)(pointer), err
+	}
+	return (*T)(pointer), nil
+}
+
 func forwarded(t *T, err error) (*T, error) {
 	return bad(t, err) // want "both returned values may be non-nil"
 }
@@ -111,6 +152,23 @@ func structExplicitZero(err error) (Value, error) {
 
 func structBad(err error) (Value, error) {
 	return Value{N: 1}, err // want "return a zero struct result or a nil error"
+}
+
+type SliceValue struct {
+	Bytes []byte
+	Runes []rune
+}
+
+func structNilSlices(err error) (SliceValue, error) {
+	return SliceValue{Bytes: nil, Runes: nil}, err
+}
+
+func structConvertedBytes(err error) (SliceValue, error) {
+	return SliceValue{Bytes: []byte("")}, err // want "return a zero struct result or a nil error"
+}
+
+func structConvertedRunes(err error) (SliceValue, error) {
+	return SliceValue{Runes: []rune("")}, err // want "return a zero struct result or a nil error"
 }
 
 func structSuccess() (Value, error) {

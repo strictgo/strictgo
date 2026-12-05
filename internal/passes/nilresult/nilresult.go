@@ -109,7 +109,7 @@ func isZero(value ssa.Value, block *ssa.BasicBlock, seen map[visit]bool) bool {
 	case *ssa.ChangeType:
 		return isZero(value.X, block, seen)
 	case *ssa.Convert:
-		return isZero(value.X, block, seen)
+		return zeroPreservingConversion(value.X.Type(), value.Type()) && isZero(value.X, block, seen)
 	case *ssa.Phi:
 		for i, edge := range value.Edges {
 			if !isZero(edge, value.Block().Preds[i], seen) {
@@ -125,6 +125,22 @@ func isZero(value ssa.Value, block *ssa.BasicBlock, seen map[visit]bool) bool {
 		}
 	}
 	return false
+}
+
+// SSA Convert can change zero-ness, for example from an empty string to a
+// non-nil slice or from integer zero to a string containing a NUL.
+func zeroPreservingConversion(from, to types.Type) bool {
+	from = from.Underlying()
+	to = to.Underlying()
+	source, sourceBasic := from.(*types.Basic)
+	target, targetBasic := to.(*types.Basic)
+	if sourceBasic && targetBasic {
+		return source.Info()&types.IsNumeric != 0 && target.Info()&types.IsNumeric != 0
+	}
+	_, sourcePointer := from.(*types.Pointer)
+	_, targetPointer := to.(*types.Pointer)
+	return (sourcePointer && targetBasic && target.Kind() == types.UnsafePointer) ||
+		(targetPointer && sourceBasic && source.Kind() == types.UnsafePointer)
 }
 
 // zeroStorage proves that a fresh allocation only receives zero writes and
@@ -260,7 +276,7 @@ func isNil(value ssa.Value, block *ssa.BasicBlock, seen map[visit]bool) bool {
 		if comparison.Op == token.NEQ {
 			edge = 1
 		}
-		if ancestor.Succs[edge].Dominates(block) {
+		if branchEdgeDominates(ancestor, edge, block) {
 			return true
 		}
 	}
@@ -268,7 +284,7 @@ func isNil(value ssa.Value, block *ssa.BasicBlock, seen map[visit]bool) bool {
 	case *ssa.ChangeType:
 		return isNil(value.X, block, seen)
 	case *ssa.Convert:
-		return isNil(value.X, block, seen)
+		return zeroPreservingConversion(value.X.Type(), value.Type()) && isNil(value.X, block, seen)
 	case *ssa.ChangeInterface:
 		return isNil(value.X, block, seen)
 	case *ssa.UnOp:
@@ -282,4 +298,20 @@ func isNil(value ssa.Value, block *ssa.BasicBlock, seen map[visit]bool) bool {
 		return len(value.Edges) > 0
 	}
 	return false
+}
+
+// Dominance by the successor is not enough: a short-circuit expression can
+// enter that block without taking the selected edge. Other incoming edges are
+// harmless only if they come from blocks already dominated by the successor.
+func branchEdgeDominates(branch *ssa.BasicBlock, edge int, block *ssa.BasicBlock) bool {
+	successor := branch.Succs[edge]
+	if branch.Succs[1-edge] == successor || !successor.Dominates(block) {
+		return false
+	}
+	for _, pred := range successor.Preds {
+		if pred != branch && !successor.Dominates(pred) {
+			return false
+		}
+	}
+	return true
 }
