@@ -1,4 +1,4 @@
-// Package zeroinit flags redundant zero-value initializers for basic types.
+// Package zeroinit flags redundant local zero-value initializers for basic types.
 package zeroinit
 
 import (
@@ -13,7 +13,7 @@ import (
 
 var Analyzer = &analysis.Analyzer{
 	Name: "zeroinit",
-	Doc:  "use var declarations instead of explicit basic-type zero initializers",
+	Doc:  "use local var declarations instead of explicit basic-type zero initializers",
 	Run:  run,
 }
 
@@ -59,7 +59,9 @@ func run(pass *analysis.Pass) (any, error) {
 
 		report := func(name *ast.Ident, value ast.Expr, start, end token.Pos, fix bool, prefix string) {
 			obj := pass.TypesInfo.Defs[name]
-			if name.Name == "_" || obj == nil || !isZero(pass.TypesInfo.Types[value]) {
+			// Package initializers are out of scope and can affect initialization
+			// order even when the expression is constant, as in len(array).
+			if name.Name == "_" || obj == nil || obj.Parent() == pass.Pkg.Scope() || !isZero(pass.TypesInfo.Types[value]) {
 				return
 			}
 			if _, ok := obj.Type().Underlying().(*types.Basic); !ok {
@@ -70,6 +72,10 @@ func run(pass *analysis.Pass) (any, error) {
 				End:     value.End(),
 				Message: "omit explicit zero-value initializer for " + name.Name + "; use a var declaration",
 			}
+			if !fix {
+				pass.Report(diagnostic)
+				return
+			}
 			typeName := types.TypeString(obj.Type(), qualifier)
 			// A predeclared type or import qualifier may be shadowed here.
 			resolved, err := types.Eval(pass.Fset, pass.Pkg, start, typeName)
@@ -77,7 +83,7 @@ func run(pass *analysis.Pass) (any, error) {
 				pass.Report(diagnostic)
 				return
 			}
-			if fix && resolved.IsType() && types.Identical(resolved.Type, obj.Type()) {
+			if resolved.IsType() && types.Identical(resolved.Type, obj.Type()) {
 				replacement := prefix + name.Name + " " + typeName
 				diagnostic.SuggestedFixes = []analysis.SuggestedFix{{
 					Message: "Use a var declaration",

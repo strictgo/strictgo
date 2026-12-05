@@ -48,4 +48,4 @@ strictgo -fix ./...
 | `singleassign` | Prefers separate assignments for separate right-hand-side expressions, while allowing swaps, rotations, and `got, want :=` declarations in test files. |
 | `singleusestring` | Flags unexported, untyped, single-line string constants with exactly one reference. Excludes grouped declarations; offers comment-safe fixes for literal initializers. |
 | `testingtb` | Recommends `testing.TB` for directly called helpers that do not need `*testing.T`. Preserves test entrypoints, callbacks, and T-specific uses. Diagnostic-only. |
-| `zeroinit` | Flags redundant zero-value initializers for basic types, such as `count := 0` where `var count int` would do. |
+| `zeroinit` | Flags redundant zero-value initializers for local variables of basic types, such as `count := 0` where `var count int` would do. |

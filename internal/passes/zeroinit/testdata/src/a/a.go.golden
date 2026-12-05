@@ -7,13 +7,29 @@ type Count int
 const zero = 0
 const disabled = false
 
-var global string // want "omit explicit zero-value initializer"
-var typed int     // want "omit explicit zero-value initializer"
+var global = ""
+var typed int = 0
 var (
-	grouped bool // want "omit explicit zero-value initializer"
+	grouped = false
 )
 
+// The initializer for zeroLength orders observed after array, even though
+// len(array) is constant and does not evaluate array.
+var observed = observe(zeroLength)
+var zeroLength = len(array)
+var array = initArray()
+var initialized bool
+
+func observe(length int) bool { return length == 0 && initialized }
+
+func initArray() [0]int {
+	initialized = true
+	return [0]int{}
+}
+
 func examples() {
+	var local bool // want "omit explicit zero-value initializer"
+	_ = local
 	var cond bool            // want "omit explicit zero-value initializer"
 	var text string          // want "omit explicit zero-value initializer"
 	var n int                // want "omit explicit zero-value initializer"
@@ -29,6 +45,11 @@ func examples() {
 	var fromBool bool        // want "omit explicit zero-value initializer"
 	_, _, _, _, _, _, _ = cond, text, n, f, c, r, b
 	_, _, _, _, _, _ = count, duration, negative, computed, fromConst, fromBool
+}
+
+func (Count) method() int {
+	var value int // want "omit explicit zero-value initializer"
+	return value
 }
 
 func noFix() {
