@@ -24,6 +24,12 @@ Apply available fixes automatically:
 strictgo -fix ./...
 ```
 
+Review committed changes relative to a base revision:
+
+```sh
+strictgo diff --base main ./...
+```
+
 ## Analyzers
 
 | Analyzer | What it checks |

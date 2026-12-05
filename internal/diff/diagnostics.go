@@ -11,11 +11,14 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/strictgo/strictgo/internal/reportingrules"
 )
 
 type driverDiagnostic struct {
 	Position string `json:"posn"`
 	Message  string `json:"message"`
+	Category string `json:"category"`
 }
 
 type location struct {
@@ -30,7 +33,7 @@ type finding struct {
 	message  string
 }
 
-func filterDiagnostics(data []byte, added addedLines, root, cwd string) ([]finding, error) {
+func filterDiagnostics(data []byte, changed changedFiles, root, cwd string) ([]finding, error) {
 	var tree map[string]map[string]json.RawMessage
 	if err := json.Unmarshal(data, &tree); err != nil {
 		return nil, fmt.Errorf("invalid analyzer JSON: %w", err)
@@ -66,7 +69,11 @@ func filterDiagnostics(data []byte, added addedLines, root, cwd string) ([]findi
 					return nil, err
 				}
 				filename, ok := repositoryPath(position.filename, root, cwd)
-				if !ok || !added[filename][position.line] {
+				if !ok {
+					continue
+				}
+				lines, modified := changed[filename]
+				if !modified || (diagnostic.Category != reportingrules.FileWide && !lines[position.line]) {
 					continue
 				}
 				position.filename = filename

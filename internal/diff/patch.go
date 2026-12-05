@@ -11,12 +11,14 @@ import (
 
 var hunkHeader = regexp.MustCompile(`^@@ -([0-9]+)(?:,([0-9]+))? \+([0-9]+)(?:,([0-9]+))? @@`)
 
-type addedLines map[string]map[int]bool
+// changedFiles records added line numbers for each Go file with a content
+// change. A deletion-only change to an existing file has an empty line set.
+type changedFiles map[string]map[int]bool
 
 // Consume hunk bodies rather than assuming every line in a hunk was added.
 // This also distinguishes +++ source lines from actual file headers.
-func parsePatch(patch []byte) (addedLines, error) {
-	added := make(addedLines)
+func parsePatch(patch []byte) (changedFiles, error) {
+	changed := make(changedFiles)
 	var filename string
 	var haveHeader bool
 	var oldRemaining, newRemaining, nextLine int
@@ -30,11 +32,8 @@ func parsePatch(patch []byte) (addedLines, error) {
 			}
 			switch line[0] {
 			case '+':
-				if strings.HasSuffix(filename, ".go") {
-					if added[filename] == nil {
-						added[filename] = make(map[int]bool)
-					}
-					added[filename][nextLine] = true
+				if lines := changed[filename]; lines != nil {
+					lines[nextLine] = true
 				}
 				newRemaining--
 				nextLine++
@@ -90,12 +89,15 @@ func parsePatch(patch []byte) (addedLines, error) {
 			if newRemaining > 0 && (filename == "" || nextLine == 0) {
 				return nil, fmt.Errorf("invalid added-line location in diff")
 			}
+			if (oldRemaining > 0 || newRemaining > 0) && strings.HasSuffix(filename, ".go") && changed[filename] == nil {
+				changed[filename] = make(map[int]bool)
+			}
 		}
 	}
 	if oldRemaining != 0 || newRemaining != 0 {
 		return nil, fmt.Errorf("truncated diff hunk for %q", filename)
 	}
-	return added, nil
+	return changed, nil
 }
 
 func hunkCount(text []byte) (int, error) {

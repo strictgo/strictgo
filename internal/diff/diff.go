@@ -1,4 +1,4 @@
-// Package diff runs strictgo on committed HEAD and reports added-line diagnostics.
+// Package diff runs strictgo on committed HEAD and reports diagnostics relevant to changed Go files.
 package diff
 
 import (
@@ -18,7 +18,8 @@ import (
 
 const usage = `Usage: strictgo diff [--base REV] [packages...]
 
-Analyze committed HEAD and report diagnostics on added Go lines.
+Analyze committed HEAD and report line diagnostics on added Go lines and
+file-wide diagnostics in Go files with content changes.
 The base defaults to the repository's default branch, detected locally.
 Packages default to ./...; uncommitted changes are excluded.
 `
@@ -136,7 +137,7 @@ func check(ctx context.Context, cwd, executable string, settings options, stdout
 	if err != nil {
 		return 0, err
 	}
-	added, err := parsePatch(patch)
+	changed, err := parsePatch(patch)
 	if err != nil {
 		return 0, err
 	}
@@ -181,7 +182,7 @@ func check(ctx context.Context, cwd, executable string, settings options, stdout
 	if len(status) != 0 {
 		return 0, fmt.Errorf("analysis modified the committed snapshot: %q", status)
 	}
-	findings, err := filterDiagnostics(output, added, tree, directory)
+	findings, err := filterDiagnostics(output, changed, tree, directory)
 	if err != nil {
 		return 0, errors.New(strings.ReplaceAll(err.Error(), tree, root))
 	}

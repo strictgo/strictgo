@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/strictgo/strictgo/internal/reportingrules"
 )
 
 func TestFilterDiagnostics(t *testing.T) {
@@ -24,14 +26,40 @@ func TestFilterDiagnostics(t *testing.T) {
 			"related": []map[string]string{{"posn": filepath.Join(root, "a:b.go") + ":3:2"}},
 		}}},
 	}
-	added := addedLines{"a:b.go": {3: true}, "relative.go": {4: true}}
-	got, err := filterDiagnostics(jsonBytes(t, tree), added, root, cwd)
+	changed := changedFiles{"a:b.go": {3: true}, "relative.go": {4: true}}
+	got, err := filterDiagnostics(jsonBytes(t, tree), changed, root, cwd)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []finding{
 		{filename: "a:b.go", line: 3, column: 2, analyzer: "badname", message: "new"},
 		{filename: "relative.go", line: 4, column: 5, analyzer: "badname", message: "relative"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("findings = %#v, want %#v", got, want)
+	}
+}
+
+func TestFilterFileWideDiagnostics(t *testing.T) {
+	root := t.TempDir()
+	tree := map[string]map[string]any{
+		"p": {
+			"scopesprawl": []driverDiagnostic{
+				{Position: "added.go:1:9", Message: "file with added lines", Category: reportingrules.FileWide},
+				{Position: "removed.go:1:9", Message: "file with removed lines", Category: reportingrules.FileWide},
+				{Position: "unchanged.go:1:9", Message: "unchanged file", Category: reportingrules.FileWide},
+			},
+			"badname": []driverDiagnostic{{Position: "removed.go:1:9", Message: "unchanged line"}},
+		},
+	}
+	changed := changedFiles{"added.go": {3: true}, "removed.go": {}}
+	got, err := filterDiagnostics(jsonBytes(t, tree), changed, root, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []finding{
+		{filename: "added.go", line: 1, column: 9, analyzer: "scopesprawl", message: "file with added lines"},
+		{filename: "removed.go", line: 1, column: 9, analyzer: "scopesprawl", message: "file with removed lines"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("findings = %#v, want %#v", got, want)
@@ -48,12 +76,12 @@ func TestAnalysisFailuresAreNotFiltered(t *testing.T) {
 		`[]`,
 		`not JSON`,
 	} {
-		if _, err := filterDiagnostics([]byte(text), addedLines{}, t.TempDir(), t.TempDir()); err != nil {
+		if _, err := filterDiagnostics([]byte(text), changedFiles{}, t.TempDir(), t.TempDir()); err != nil {
 			continue
 		}
 		t.Errorf("accepted failed or invalid analysis: %s", text)
 	}
-	if got, err := filterDiagnostics([]byte(`{}`), addedLines{}, t.TempDir(), t.TempDir()); err != nil || len(got) != 0 {
+	if got, err := filterDiagnostics([]byte(`{}`), changedFiles{}, t.TempDir(), t.TempDir()); err != nil || len(got) != 0 {
 		t.Errorf("empty analysis = %v, %v", got, err)
 	}
 }

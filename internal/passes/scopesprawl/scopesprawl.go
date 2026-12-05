@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/strictgo/strictgo/internal/reportingrules"
 	"golang.org/x/tools/go/analysis"
 )
 
@@ -34,7 +35,11 @@ func run(pass *analysis.Pass) (any, error) {
 		}
 		names := fileGroups(graph, file)
 		if len(names) > maxGroups {
-			pass.Reportf(file.Name.Pos(), "%d declaration groups (%s); limit %d", len(names), strings.Join(names, ", "), maxGroups)
+			pass.Report(analysis.Diagnostic{
+				Pos:      file.Name.Pos(),
+				Category: reportingrules.FileWide,
+				Message:  fmt.Sprintf("%d declaration groups (%s); limit %d", len(names), strings.Join(names, ", "), maxGroups),
+			})
 		}
 	}
 	return nil, nil
