@@ -45,7 +45,12 @@ func check(pass *analysis.Pass, list []ast.Stmt) {
 		if len(assign.Lhs) != 1 {
 			continue
 		}
-		if id, ok := assign.Lhs[0].(*ast.Ident); !ok || id.Name != "err" {
+		name, ok := assign.Lhs[0].(*ast.Ident)
+		if !ok || name.Name != "err" {
+			continue
+		}
+		variable := pass.TypesInfo.Defs[name]
+		if variable == nil {
 			continue
 		}
 
@@ -58,15 +63,20 @@ func check(pass *analysis.Pass, list []ast.Stmt) {
 			continue
 		}
 
-		binExpr, ok := ifStmt.Cond.(*ast.BinaryExpr)
-		if !ok {
+		comparison, ok := ast.Unparen(ifStmt.Cond).(*ast.BinaryExpr)
+		if !ok || comparison.Op != token.NEQ {
 			continue
 		}
-		rightOp, ok := binExpr.Y.(*ast.Ident)
-		if !ok {
+		left := ast.Unparen(comparison.X)
+		right := ast.Unparen(comparison.Y)
+		if pass.TypesInfo.Types[left].IsNil() {
+			left, right = right, left
+		}
+		checked, ok := left.(*ast.Ident)
+		if !ok || pass.TypesInfo.Uses[checked] != variable || !pass.TypesInfo.Types[right].IsNil() {
 			continue
 		}
-		if binExpr.Op != token.NEQ || rightOp.Name != "nil" {
+		if !usedOnlyIn(pass.TypesInfo, variable, ifStmt) {
 			continue
 		}
 
@@ -75,6 +85,5 @@ func check(pass *analysis.Pass, list []ast.Stmt) {
 			End:     ifStmt.Cond.Pos(),
 			Message: "inline err assignment and check to reduce scope",
 		})
-		return
 	}
 }

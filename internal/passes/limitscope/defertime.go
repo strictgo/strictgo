@@ -53,7 +53,7 @@ func checkDeferredTimes(pass *analysis.Pass, list []ast.Stmt) {
 	}
 }
 
-func usedOnlyIn(info *types.Info, variable types.Object, body *ast.BlockStmt) bool {
+func usedOnlyIn(info *types.Info, variable types.Object, region ast.Node) bool {
 	if variable == nil {
 		return false
 	}
@@ -62,7 +62,7 @@ func usedOnlyIn(info *types.Info, variable types.Object, body *ast.BlockStmt) bo
 		if object != variable {
 			continue
 		}
-		if name.Pos() < body.Pos() || name.End() > body.End() {
+		if name.Pos() < region.Pos() || name.End() > region.End() {
 			return false
 		}
 		used = true
