@@ -15,16 +15,36 @@ import (
 	"github.com/strictgo/strictgo/internal/reportingrules"
 )
 
-type driverDiagnostic struct {
-	Position string `json:"posn"`
-	Message  string `json:"message"`
-	Category string `json:"category"`
-}
-
 type location struct {
 	filename string
 	line     int
 	column   int
+}
+
+func parsePosition(text string) (location, error) {
+	columnSeparator := strings.LastIndexByte(text, ':')
+	if columnSeparator < 0 {
+		return location{}, fmt.Errorf("invalid diagnostic position %q", text)
+	}
+	lineSeparator := strings.LastIndexByte(text[:columnSeparator], ':')
+	if lineSeparator <= 0 {
+		return location{}, fmt.Errorf("invalid diagnostic position %q", text)
+	}
+	line, err := strconv.Atoi(text[lineSeparator+1 : columnSeparator])
+	if err != nil || line <= 0 {
+		return location{}, fmt.Errorf("invalid diagnostic line in %q", text)
+	}
+	column, err := strconv.Atoi(text[columnSeparator+1:])
+	if err != nil || column <= 0 {
+		return location{}, fmt.Errorf("invalid diagnostic column in %q", text)
+	}
+	return location{filename: text[:lineSeparator], line: line, column: column}, nil
+}
+
+type driverDiagnostic struct {
+	Position string `json:"posn"`
+	Message  string `json:"message"`
+	Category string `json:"category"`
 }
 
 type finding struct {
@@ -97,26 +117,6 @@ func filterDiagnostics(data []byte, changed changedFiles, root, cwd string) ([]f
 		return cmp.Or(strings.Compare(left.filename, right.filename), cmp.Compare(left.line, right.line), cmp.Compare(left.column, right.column), strings.Compare(left.analyzer, right.analyzer), strings.Compare(left.message, right.message))
 	})
 	return findings, nil
-}
-
-func parsePosition(text string) (location, error) {
-	columnSeparator := strings.LastIndexByte(text, ':')
-	if columnSeparator < 0 {
-		return location{}, fmt.Errorf("invalid diagnostic position %q", text)
-	}
-	lineSeparator := strings.LastIndexByte(text[:columnSeparator], ':')
-	if lineSeparator <= 0 {
-		return location{}, fmt.Errorf("invalid diagnostic position %q", text)
-	}
-	line, err := strconv.Atoi(text[lineSeparator+1 : columnSeparator])
-	if err != nil || line <= 0 {
-		return location{}, fmt.Errorf("invalid diagnostic line in %q", text)
-	}
-	column, err := strconv.Atoi(text[columnSeparator+1:])
-	if err != nil || column <= 0 {
-		return location{}, fmt.Errorf("invalid diagnostic column in %q", text)
-	}
-	return location{filename: text[:lineSeparator], line: line, column: column}, nil
 }
 
 func repositoryPath(filename, root, cwd string) (string, bool) {
