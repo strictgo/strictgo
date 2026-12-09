@@ -124,7 +124,7 @@ func TestGeneratedDependenciesAndFailures(t *testing.T) {
 
 type sampleFact struct{}
 
-func (*sampleFact) AFact() {}
+func (fact *sampleFact) AFact() {}
 
 type testInputs struct {
 	fset  *token.FileSet

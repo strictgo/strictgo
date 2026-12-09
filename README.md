@@ -45,6 +45,7 @@ strictgo diff --base main ./...
 | `importname` | Requires lowercase explicit import aliases without underscores and flags redundant aliases. Unaliased imports are ignored. Offers collision-safe fixes; `.` imports are flagged without fixes, while blank (`_`) imports and cgo's `C` import are exempt. |
 | `keepflat` | Flags nesting deeper than five blocks within a function. |
 | `limitscope` | Flags opportunities to narrow variable scope, such as moving an `err` assignment into the following `if` initializer. |
+| `namedreceiver` | Requires a non-blank name for every method receiver, even if it is unused. |
 | `nilreceiver` | Flags direct nil comparisons and nil switch cases on method receivers. |
 | `nilresult` | For functions returning a pointer or struct alongside an error, expects a nil pointer or zero-value struct on error. |
 | `noelse` | Flags unnecessary `else` branches after returning branches, with scope-safe fixes. |

@@ -70,7 +70,7 @@ type moduleFact struct {
 	Path string
 }
 
-func (*moduleFact) AFact() {}
+func (fact *moduleFact) AFact() {}
 
 func (fact *moduleFact) String() string {
 	return "module " + fact.Path
