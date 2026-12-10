@@ -20,6 +20,7 @@ import (
 	"github.com/strictgo/strictgo/internal/passes/nilresult"
 	"github.com/strictgo/strictgo/internal/passes/noelse"
 	"github.com/strictgo/strictgo/internal/passes/okcheck"
+	"github.com/strictgo/strictgo/internal/passes/pkgprefix"
 	"github.com/strictgo/strictgo/internal/passes/returnstruct"
 	"github.com/strictgo/strictgo/internal/passes/scopesprawl"
 	"github.com/strictgo/strictgo/internal/passes/singleassign"
@@ -52,6 +53,7 @@ func main() {
 			nilresult.Analyzer,
 			noelse.Analyzer,
 			okcheck.Analyzer,
+			pkgprefix.Analyzer,
 			returnstruct.Analyzer,
 			scopesprawl.Analyzer,
 			singleassign.Analyzer,

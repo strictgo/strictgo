@@ -50,6 +50,7 @@ strictgo diff --base main ./...
 | `nilresult` | For functions returning a pointer or struct alongside an error, expects a nil pointer or zero-value struct on error. |
 | `noelse` | Flags unnecessary `else` branches after returning branches, with scope-safe fixes. |
 | `okcheck` | Flags discarding the boolean result of a `(value, bool)` function call or comma-ok type assertion with `_`. |
+| `pkgprefix` | Flags exported package-level names that repeat the package name, such as `http.HTTPClient`. Ignores methods, fields, test files, and `main` packages. Diagnostic-only. |
 | `returnstructs` | Flags functions and methods that return interfaces rather than concrete types, with exceptions such as `error` and `any`. |
 | `scopesprawl` | Flags files with too many concepts, grouping types/methods, constructors, functional-option families, and exclusively owned private helpers/data/state. Shared private constants do not add concepts. Reports group names; defaults to 5 (`-scopesprawl.limit=N`). Test and generated files are excluded from reporting. |
 | `singleassign` | Prefers separate assignments for separate right-hand-side expressions, while allowing swaps, rotations, and `got, want :=` declarations in test files. |
