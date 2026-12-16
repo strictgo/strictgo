@@ -10,6 +10,7 @@ import (
 	"github.com/strictgo/strictgo/internal/passes/declnear"
 	"github.com/strictgo/strictgo/internal/passes/declorder"
 	"github.com/strictgo/strictgo/internal/passes/errcheck"
+	"github.com/strictgo/strictgo/internal/passes/fieldcomment"
 	"github.com/strictgo/strictgo/internal/passes/forcederef"
 	"github.com/strictgo/strictgo/internal/passes/forint"
 	"github.com/strictgo/strictgo/internal/passes/importname"
@@ -43,6 +44,7 @@ func main() {
 			declnear.Analyzer,
 			declorder.Analyzer,
 			errcheck.Analyzer,
+			fieldcomment.Analyzer,
 			forcederef.Analyzer,
 			forint.Analyzer,
 			importname.Analyzer,
