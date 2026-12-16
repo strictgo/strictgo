@@ -201,35 +201,34 @@ func loadedValueIs(load *ssa.UnOp, prove func(ssa.Value, *ssa.BasicBlock, map[vi
 			return false
 		}
 	}
-	visiting := make(map[*ssa.BasicBlock]bool)
-	var reaching func(*ssa.BasicBlock, int) bool
-	reaching = func(block *ssa.BasicBlock, end int) bool {
-		if visiting[block] {
-			return false
-		}
-		visiting[block] = true
-		defer delete(visiting, block)
-		for _, instruction := range slices.Backward(block.Instrs[:end]) {
-			if store, ok := instruction.(*ssa.Store); ok && store.Addr == alloc {
-				return prove(store.Val, block, seen)
-			}
-			if instruction == alloc {
-				return true // Fresh allocations contain the zero value.
-			}
-		}
-		for _, pred := range block.Preds {
-			if !reaching(pred, len(pred.Instrs)) {
-				return false
-			}
-		}
-		return len(block.Preds) > 0
-	}
 	for i, instruction := range load.Block().Instrs {
 		if instruction == load {
-			return reaching(load.Block(), i)
+			return reachingValueIs(alloc, load.Block(), i, prove, seen, make(map[*ssa.BasicBlock]bool))
 		}
 	}
 	return false
+}
+
+func reachingValueIs(alloc *ssa.Alloc, block *ssa.BasicBlock, end int, prove func(ssa.Value, *ssa.BasicBlock, map[visit]bool) bool, seen map[visit]bool, visiting map[*ssa.BasicBlock]bool) bool {
+	if visiting[block] {
+		return false
+	}
+	visiting[block] = true
+	defer delete(visiting, block)
+	for _, instruction := range slices.Backward(block.Instrs[:end]) {
+		if store, ok := instruction.(*ssa.Store); ok && store.Addr == alloc {
+			return prove(store.Val, block, seen)
+		}
+		if instruction == alloc {
+			return true // Fresh allocations contain the zero value.
+		}
+	}
+	for _, pred := range block.Preds {
+		if !reachingValueIs(alloc, pred, len(pred.Instrs), prove, seen, visiting) {
+			return false
+		}
+	}
+	return len(block.Preds) > 0
 }
 
 type visit struct {

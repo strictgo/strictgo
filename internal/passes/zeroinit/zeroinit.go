@@ -38,65 +38,6 @@ func run(pass *analysis.Pass) (any, error) {
 			return true
 		})
 
-		qualifier := func(pkg *types.Package) string {
-			if pkg == pass.Pkg {
-				return ""
-			}
-			for _, imp := range file.Imports {
-				path, _ := strconv.Unquote(imp.Path.Value)
-				if path == pkg.Path() {
-					if imp.Name != nil {
-						if imp.Name.Name == "." {
-							return ""
-						}
-						return imp.Name.Name
-					}
-					return pkg.Name()
-				}
-			}
-			return pkg.Name()
-		}
-
-		report := func(name *ast.Ident, value ast.Expr, start, end token.Pos, fix bool, prefix string) {
-			obj := pass.TypesInfo.Defs[name]
-			// Package initializers are out of scope and can affect initialization
-			// order even when the expression is constant, as in len(array).
-			if name.Name == "_" || obj == nil || obj.Parent() == pass.Pkg.Scope() || !isZero(pass.TypesInfo.Types[value]) {
-				return
-			}
-			if _, ok := obj.Type().Underlying().(*types.Basic); !ok {
-				return
-			}
-			diagnostic := analysis.Diagnostic{
-				Pos:     value.Pos(),
-				End:     value.End(),
-				Message: "omit explicit zero-value initializer for " + name.Name + "; use a var declaration",
-			}
-			if !fix {
-				pass.Report(diagnostic)
-				return
-			}
-			typeName := types.TypeString(obj.Type(), qualifier)
-			// A predeclared type or import qualifier may be shadowed here.
-			resolved, err := types.Eval(pass.Fset, pass.Pkg, start, typeName)
-			if err != nil {
-				pass.Report(diagnostic)
-				return
-			}
-			if resolved.IsType() && types.Identical(resolved.Type, obj.Type()) {
-				replacement := prefix + name.Name + " " + typeName
-				diagnostic.SuggestedFixes = []analysis.SuggestedFix{{
-					Message: "Use a var declaration",
-					TextEdits: []analysis.TextEdit{{
-						Pos:     start,
-						End:     end,
-						NewText: []byte(replacement),
-					}},
-				}}
-			}
-			pass.Report(diagnostic)
-		}
-
 		ast.Inspect(file, func(node ast.Node) bool {
 			switch node := node.(type) {
 			case *ast.AssignStmt:
@@ -105,7 +46,7 @@ func run(pass *analysis.Pass) (any, error) {
 				}
 				for i, lhs := range node.Lhs {
 					if name, ok := lhs.(*ast.Ident); ok {
-						report(name, node.Rhs[i], node.Pos(), node.End(), len(node.Lhs) == 1 && !noFix[node], "var ")
+						reportZero(pass, file, name, node.Rhs[i], node, len(node.Lhs) == 1 && !noFix[node], "var ")
 					}
 				}
 			case *ast.GenDecl:
@@ -118,7 +59,7 @@ func run(pass *analysis.Pass) (any, error) {
 						continue
 					}
 					for i, name := range value.Names {
-						report(name, value.Values[i], value.Pos(), value.End(), len(value.Names) == 1, "")
+						reportZero(pass, file, name, value.Values[i], value, len(value.Names) == 1, "")
 					}
 				}
 			}
@@ -126,6 +67,65 @@ func run(pass *analysis.Pass) (any, error) {
 		})
 	}
 	return nil, nil
+}
+
+func reportZero(pass *analysis.Pass, file *ast.File, name *ast.Ident, value ast.Expr, declaration ast.Node, fix bool, prefix string) {
+	obj := pass.TypesInfo.Defs[name]
+	// Package initializers are out of scope and can affect initialization
+	// order even when the expression is constant, as in len(array).
+	if name.Name == "_" || obj == nil || obj.Parent() == pass.Pkg.Scope() || !isZero(pass.TypesInfo.Types[value]) {
+		return
+	}
+	if _, ok := obj.Type().Underlying().(*types.Basic); !ok {
+		return
+	}
+	diagnostic := analysis.Diagnostic{
+		Pos:     value.Pos(),
+		End:     value.End(),
+		Message: "omit explicit zero-value initializer for " + name.Name + "; use a var declaration",
+	}
+	if !fix {
+		pass.Report(diagnostic)
+		return
+	}
+	typeName := types.TypeString(obj.Type(), func(pkg *types.Package) string {
+		return qualifierFor(file, pass.Pkg, pkg)
+	})
+	// A predeclared type or import qualifier may be shadowed here.
+	resolved, err := types.Eval(pass.Fset, pass.Pkg, declaration.Pos(), typeName)
+	if err != nil {
+		pass.Report(diagnostic)
+		return
+	}
+	if resolved.IsType() && types.Identical(resolved.Type, obj.Type()) {
+		replacement := prefix + name.Name + " " + typeName
+		diagnostic.SuggestedFixes = []analysis.SuggestedFix{{
+			Message: "Use a var declaration",
+			TextEdits: []analysis.TextEdit{{
+				Pos:     declaration.Pos(),
+				End:     declaration.End(),
+				NewText: []byte(replacement),
+			}},
+		}}
+	}
+	pass.Report(diagnostic)
+}
+
+func qualifierFor(file *ast.File, current, imported *types.Package) string {
+	if imported == current {
+		return ""
+	}
+	for _, imp := range file.Imports {
+		path, _ := strconv.Unquote(imp.Path.Value)
+		if path != imported.Path() || imp.Name == nil {
+			continue
+		}
+		if imp.Name.Name == "." {
+			return ""
+		}
+		return imp.Name.Name
+	}
+	return imported.Name()
 }
 
 func isZero(value types.TypeAndValue) bool {

@@ -71,30 +71,31 @@ func run(pass *analysis.Pass) (any, error) {
 func externalInterfaces(pkg *types.Package) []*types.Interface {
 	var interfaces []*types.Interface
 	seen := make(map[*types.Package]bool)
-	var visit func(*types.Package)
-	visit = func(dependency *types.Package) {
-		if seen[dependency] {
-			return
-		}
-		seen[dependency] = true
-		scope := dependency.Scope()
-		for _, name := range scope.Names() {
-			obj, ok := scope.Lookup(name).(*types.TypeName)
-			if !ok || !obj.Exported() {
-				continue
-			}
-			iface, ok := obj.Type().Underlying().(*types.Interface)
-			if !ok || !iface.IsMethodSet() || iface.NumMethods() == 0 {
-				continue
-			}
-			interfaces = append(interfaces, iface)
-		}
-		for _, imported := range dependency.Imports() {
-			visit(imported)
-		}
-	}
 	for _, imported := range pkg.Imports() {
-		visit(imported)
+		interfaces = collectInterfaces(imported, seen, interfaces)
+	}
+	return interfaces
+}
+
+func collectInterfaces(dependency *types.Package, seen map[*types.Package]bool, interfaces []*types.Interface) []*types.Interface {
+	if seen[dependency] {
+		return interfaces
+	}
+	seen[dependency] = true
+	scope := dependency.Scope()
+	for _, name := range scope.Names() {
+		obj, ok := scope.Lookup(name).(*types.TypeName)
+		if !ok || !obj.Exported() {
+			continue
+		}
+		iface, ok := obj.Type().Underlying().(*types.Interface)
+		if !ok || !iface.IsMethodSet() || iface.NumMethods() == 0 {
+			continue
+		}
+		interfaces = append(interfaces, iface)
+	}
+	for _, imported := range dependency.Imports() {
+		interfaces = collectInterfaces(imported, seen, interfaces)
 	}
 	return interfaces
 }

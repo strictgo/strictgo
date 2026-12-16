@@ -50,6 +50,7 @@ strictgo diff --base main ./...
 | `nilreceiver` | Flags direct nil comparisons and nil switch cases on method receivers. |
 | `nilresult` | For functions returning a pointer or struct alongside an error, expects a nil pointer or zero-value struct on error. |
 | `noelse` | Flags unnecessary `else` branches after returning branches, with scope-safe fixes. |
+| `nolocalfunc` | Flags anonymous functions assigned to local variables. Prefers named, unexported functions or methods with explicit dependencies; literals used directly as callbacks, goroutines, or deferred calls are allowed. |
 | `okcheck` | Flags discarding the boolean result of a `(value, bool)` function call or comma-ok type assertion with `_`. |
 | `pkgprefix` | Flags exported package-level names that repeat the package name, such as `http.HTTPClient`. Ignores methods, fields, test files, and `main` packages. Diagnostic-only. |
 | `returnstructs` | Flags functions and methods that return interfaces rather than concrete types, with exceptions such as `error` and `any`. |

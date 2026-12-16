@@ -81,9 +81,6 @@ func rewrite(pass *analysis.Pass, sw *ast.SwitchStmt, source []byte) ([]byte, bo
 	if !safe {
 		return nil, false
 	}
-	text := func(start, end token.Pos) string {
-		return string(source[pass.Fset.Position(start).Offset:pass.Fset.Position(end).Offset])
-	}
 	// Choose a fresh identifier even when a case body introduces its own names.
 	name := "strictgoSwitch"
 	var suffix int
@@ -130,10 +127,10 @@ func rewrite(pass *analysis.Pass, sw *ast.SwitchStmt, source []byte) ([]byte, bo
 		}
 	}
 	if sw.Init != nil {
-		prefix.WriteString(text(sw.Init.Pos(), sw.Init.End()) + "\n")
+		prefix.WriteString(sourceText(pass.Fset, source, sw.Init.Pos(), sw.Init.End()) + "\n")
 	}
 	if sw.Tag != nil {
-		prefix.WriteString(name + " := " + text(sw.Tag.Pos(), sw.Tag.End()) + "\n")
+		prefix.WriteString(name + " := " + sourceText(pass.Fset, source, sw.Tag.Pos(), sw.Tag.End()) + "\n")
 	}
 	type branch struct {
 		condition, body string
@@ -147,14 +144,14 @@ func rewrite(pass *analysis.Pass, sw *ast.SwitchStmt, source []byte) ([]byte, bo
 		if index+1 < len(sw.Body.List) {
 			end = sw.Body.List[index+1].Pos()
 		}
-		body := strings.TrimSpace(text(clause.Colon+1, end))
+		body := strings.TrimSpace(sourceText(pass.Fset, source, clause.Colon+1, end))
 		if clause.List == nil {
 			fallback = "{\n" + body + "\n}\n"
 			continue
 		}
 		var conditions []string
 		for _, expr := range clause.List {
-			condition := "(" + text(expr.Pos(), expr.End()) + ")"
+			condition := "(" + sourceText(pass.Fset, source, expr.Pos(), expr.End()) + ")"
 			if sw.Tag != nil {
 				condition = name + " == " + condition
 			}
@@ -185,6 +182,10 @@ func rewrite(pass *analysis.Pass, sw *ast.SwitchStmt, source []byte) ([]byte, bo
 		return formatted, false
 	}
 	return formatted, true
+}
+
+func sourceText(files *token.FileSet, source []byte, start, end token.Pos) string {
+	return string(source[files.Position(start).Offset:files.Position(end).Offset])
 }
 
 func returns(body []ast.Stmt) bool {

@@ -20,6 +20,7 @@ import (
 	"github.com/strictgo/strictgo/internal/passes/nilreceiver"
 	"github.com/strictgo/strictgo/internal/passes/nilresult"
 	"github.com/strictgo/strictgo/internal/passes/noelse"
+	"github.com/strictgo/strictgo/internal/passes/nolocalfunc"
 	"github.com/strictgo/strictgo/internal/passes/okcheck"
 	"github.com/strictgo/strictgo/internal/passes/pkgprefix"
 	"github.com/strictgo/strictgo/internal/passes/returnstruct"
@@ -54,6 +55,7 @@ func main() {
 			nilreceiver.Analyzer,
 			nilresult.Analyzer,
 			noelse.Analyzer,
+			nolocalfunc.Analyzer,
 			okcheck.Analyzer,
 			pkgprefix.Analyzer,
 			returnstruct.Analyzer,
