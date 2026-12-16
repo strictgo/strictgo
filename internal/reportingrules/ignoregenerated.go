@@ -19,6 +19,16 @@ func IgnoreGenerated(analyzers ...*analysis.Analyzer) []*analysis.Analyzer {
 	return analyzers
 }
 
+// WithGeneratedFilter lets the golangci-lint plugin apply strictgo's generated
+// code policy without mutating analyzers or dependencies shared with the host.
+// The copy still analyzes generated files, but suppresses diagnostics in them
+// and withholds fixes that would edit them.
+func WithGeneratedFilter(analyzer *analysis.Analyzer) *analysis.Analyzer {
+	filtered := *analyzer
+	wrapGeneratedReports(&filtered)
+	return &filtered
+}
+
 func installGeneratedFilter(analyzer *analysis.Analyzer, visited map[*analysis.Analyzer]bool) {
 	if analyzer == nil || visited[analyzer] {
 		return
@@ -27,6 +37,10 @@ func installGeneratedFilter(analyzer *analysis.Analyzer, visited map[*analysis.A
 	for _, dependency := range analyzer.Requires {
 		installGeneratedFilter(dependency, visited)
 	}
+	wrapGeneratedReports(analyzer)
+}
+
+func wrapGeneratedReports(analyzer *analysis.Analyzer) {
 	if analyzer.Run == nil {
 		return
 	}

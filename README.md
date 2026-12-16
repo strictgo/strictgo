@@ -30,6 +30,10 @@ Review committed changes relative to a base revision:
 strictgo diff --base main ./...
 ```
 
+## golangci-lint v2
+
+You can run strictgo's analyzers in golangci-lint v2 as a [module plugin](https://golangci-lint.run/docs/plugins/module-plugins/). Use `github.com/strictgo/strictgo` as the module and `github.com/strictgo/strictgo/golangci` as the import, then enable the `strictgo` linter.
+
 ## Analyzers
 
 | Analyzer | What it checks |
