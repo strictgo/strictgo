@@ -7,7 +7,7 @@ import (
 )
 
 func TestAnalyzer(t *testing.T) {
-	analysistest.Run(t, analysistest.TestData(), Analyzer, "a", "blocks", "blockerrors", "entrypoints", "notanalysis", "mainbefore", "mainafter", "mainlate", "testorder")
+	analysistest.Run(t, analysistest.TestData(), Analyzer, "a", "blocks", "blockerrors", "entrypoints", "notanalysis", "mainbefore", "mainafter", "mainlate", "testorder", "adapters")
 }
 
 func TestConstructorName(t *testing.T) {

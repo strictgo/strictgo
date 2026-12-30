@@ -26,7 +26,7 @@ const (
 
 var Analyzer = &analysis.Analyzer{
 	Name: "declorder",
-	Doc:  "order file preambles and type blocks, with test entrypoints before test helpers",
+	Doc:  "order file preambles, type blocks, and entrypoints before their helpers",
 	Run:  run,
 }
 
@@ -63,10 +63,17 @@ func run(pass *analysis.Pass) (any, error) {
 func checkFile(pass *analysis.Pass, file *ast.File, entrypoints map[types.Object]bool) {
 	mainTypes := constructedTypes(pass, file)
 	testFile := isTestFile(pass, file)
+	var supportMethods map[ast.Decl]bool
+	if !testFile {
+		supportMethods = checkProtocolOrder(pass, file, entrypoints)
+	}
 	groups := make(map[types.Object]int)
 	var active types.Object
 	highest := -1
 	for _, declaration := range file.Decls {
+		if supportMethods[declaration] {
+			continue
+		}
 		if function, ok := declaration.(*ast.FuncDecl); testFile && ok && testEntrypoint(pass.TypesInfo, function) {
 			// Tests lead their own section rather than belonging to a helper
 			// type block or pushing subsequent helper methods below functions.
